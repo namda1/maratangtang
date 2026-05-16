@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>마라탕 가게</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+        body {
+            font-family: 'Jua', sans-serif;
+            background-color: #fff5f5;
+        }
+        .ingredient-card {
+            transition: all 0.2s;
+            cursor: pointer;
+            border-width: 2px;
+        }
+        .ingredient-card:hover {
+            transform: scale(1.02);
+        }
+        .ingredient-card.selected {
+            border-color: #ef4444;
+            background-color: #fee2e2;
+        }
+        .order-bubble {
+            position: relative;
+            background: #fff;
+            border-radius: 15px;
+            padding: 12px;
+            border: 2px solid #ef4444;
+            font-size: 0.95rem;
+        }
+        .order-bubble:after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border: 15px solid transparent;
+            border-top-color: #ef4444;
+            border-bottom: 0;
+            margin-left: -15px;
+            margin-bottom: -15px;
+        }
+        .steam {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1.5rem;
+            opacity: 0;
+            animation: steamUp 2s infinite;
+        }
+        @keyframes steamUp {
+            0% { transform: translate(-50%, 0); opacity: 0; }
+            50% { opacity: 0.5; }
+            100% { transform: translate(-50%, -30px); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="p-2 md:p-4">
+    <div class="max-w-md mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border-2 border-red-500">
+        <!-- Header -->
+        <div class="bg-red-500 p-4 text-white text-center">
+            <h1 class="text-2xl font-bold">🍲 마라탕 가게</h1>
+            <div class="flex justify-between items-center mt-2 px-2 text-sm">
+                <div class="bg-white text-red-500 px-2 py-0.5 rounded-full font-bold">
+                    손님: <span id="customerCount">1</span>명째
+                </div>
+                <div class="bg-yellow-300 text-red-800 px-3 py-0.5 rounded-full font-bold">
+                    수익: <span id="totalMoney">0</span>원
+                </div>
+            </div>
+        </div>
+
+        <!-- Customer Screen -->
+        <div id="customerScreen" class="p-6 text-center bg-orange-50">
+            <div class="text-5xl mb-4" id="customerEmoji">👤</div>
+            <div class="order-bubble mb-6 shadow-md">
+                <p id="orderText" class="text-gray-800 leading-tight">"어서오세요!"</p>
+            </div>
+            <button id="startOrderBtn" class="bg-red-500 text-white text-lg px-6 py-2 rounded-full hover:bg-red-600 transition font-bold shadow-md">
+                주문 받기
+            </button>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="gameContainer" class="hidden p-4">
+            <!-- Mini Order Info -->
+            <div class="mb-3 p-2 bg-red-50 border border-red-100 rounded-lg text-xs flex items-start gap-1">
+                <span class="font-bold text-red-600 shrink-0">📝 주문:</span>
+                <span id="orderChecklist" class="text-gray-600"></span>
+            </div>
+
+            <!-- Progress -->
+            <div id="stageIndicator" class="mb-4 text-center">
+                <span id="currentStepName" class="text-lg text-red-600 font-bold">1단계: 매운맛</span>
+                <div class="w-full bg-gray-100 h-1.5 mt-1 rounded-full overflow-hidden">
+                    <div id="progressBar" class="bg-red-500 h-full transition-all duration-300" style="width: 20%"></div>
+                </div>
+            </div>
+
+            <!-- Ingredient Grid (Compact) -->
+            <div id="ingredientGrid" class="grid grid-cols-3 gap-2 mb-4 max-h-64 overflow-y-auto p-1"></div>
+
+            <!-- Basket -->
+            <div class="bg-gray-50 rounded-xl p-3 border border-gray-200">
+                <h3 class="text-gray-400 mb-1 text-xs">선택한 재료:</h3>
+                <div id="basketDisplay" class="flex flex-wrap gap-1 min-h-[30px]">
+                    <span class="text-gray-400 italic text-xs">재료를 선택하세요.</span>
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <button id="nextBtn" class="w-full mt-4 bg-red-500 text-white text-lg py-3 rounded-xl hover:bg-red-600 transition shadow-md font-bold">
+                다음으로 ➔
+            </button>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="resultContainer" class="hidden p-6 text-center">
+            <div class="relative inline-block mb-3">
+                <span class="steam">♨️</span>
+                <span class="text-6xl">🍲</span>
+            </div>
+            <h2 class="text-2xl font-bold text-red-500 mb-2">조리 완료!</h2>
+            
+            <div class="bg-red-50 p-4 rounded-xl text-left text-sm mb-4 border border-red-100">
+                <p class="text-gray-700 leading-snug" id="visualDesc"></p>
+            </div>
+
+            <div id="evaluationBox" class="p-4 rounded-xl mb-4">
+                <div id="evalEmoji" class="text-4xl mb-1">😊</div>
+                <h3 id="evalTitle" class="text-xl font-bold mb-1">완벽해!</h3>
+                <p id="evalReason" class="text-xs text-gray-600 mb-3"></p>
+                <div class="text-2xl text-yellow-600 font-bold">
+                    + <span id="rewardAmount">0</span>원
+                </div>
+            </div>
+
+            <button id="restartBtn" class="w-full bg-green-500 text-white text-lg py-3 rounded-xl hover:bg-green-600 transition shadow-md font-bold">
+                다음 손님 맞이하기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const stages = [
+            {
+                name: "1단계: 매운맛",
+                limit: 1, // 매운맛은 하나만
+                items: [
+                    { id: "sp0", name: "0단계: 백탕" },
+                    { id: "sp1", name: "1단계: 순한맛" },
+                    { id: "sp2", name: "2단계: 중간맛" },
+                    { id: "sp3", name: "3단계: 매운맛" },
+                    { id: "sp4", name: "4단계: 지옥맛" }
+                ]
+            },
+            {
+                name: "2단계: 메인 고기",
+                limit: 1, // 고기도 하나만 (원칙상)
+                items: [
+                    { id: "m1", name: "소고기" },
+                    { id: "m2", name: "양고기" },
+                    { id: "m3", name: "삼겹살" },
+                    { id: "m4", name: "고기 없음" }
+                ]
+            },
+            {
+                name: "3단계: 야채 및 버섯",
+                limit: 99, // 다중 선택 가능
+                items: [
+                    { id: "v1", name: "숙주" },
+                    { id: "v2", name: "청경채" },
+                    { id: "v3", name: "배추" },
+                    { id: "v4", name: "팽이버섯" },
+                    { id: "v5", name: "목이버섯" },
+                    { id: "v6", name: "고수" }
+                ]
+            },
+            {
+                name: "4단계: 면 및 두부",
+                limit: 99, // 다중 선택 가능
+                items: [
+                    { id: "n1", name: "중국당면" },
+                    { id: "n2", name: "분모자" },
+                    { id: "n3", name: "뉴진면" },
+                    { id: "n4", name: "옥수수면" },
+                    { id: "n5", name: "푸주" },
+                    { id: "n6", name: "건두부" }
+                ]
+            },
+            {
+                name: "5단계: 꼬치 및 사이드",
+                limit: 99, // 다중 선택 가능
+                items: [
+                    { id: "s1", name: "비엔나" },
+                    { id: "s2", name: "치즈떡" },
+                    { id: "s3", name: "새우완자" },
+                    { id: "s4", name: "어묵꼬치" },
+                    { id: "s5", name: "물만두" }
+                ]
+            }
+        ];
+
+        let currentStageIdx = 0;
+        let selectedItems = [];
+        let totalMoney = 0;
+        let totalCustomers = 1;
+        let currentOrder = null;
+
+        const customerEmojis = ['🧒', '👧', '👨', '👩', '👵', '👴', '👮', '🤵'];
+        
+        const customerScreen = document.getElementById('customerScreen');
+        const gameContainer = document.getElementById('gameContainer');
+        const resultContainer = document.getElementById('resultContainer');
+        const ingredientGrid = document.getElementById('ingredientGrid');
+        const basketDisplay = document.getElementById('basketDisplay');
+        const nextBtn = document.getElementById('nextBtn');
+        const totalMoneyDisplay = document.getElementById('totalMoney');
+        const customerCountDisplay = document.getElementById('customerCount');
+
+        function getItemEmoji(name) {
+            if (name.includes('백탕')) return '⚪';
+            if (name.includes('맛')) return '🌶️';
+            if (name.includes('소고기')) return '🥩';
+            if (name.includes('양고기')) return '🐑';
+            if (name.includes('삼겹살')) return '🥓';
+            if (name.includes('고기 없음')) return '🥦';
+            if (name.includes('숙주')) return '🌱';
+            if (name.includes('청경채')) return '🥬';
+            if (name.includes('배추')) return '🥬';
+            if (name.includes('버섯')) return '🍄';
+            if (name.includes('고수')) return '🌿';
+            if (name.includes('당면')) return '🍜';
+            if (name.includes('분모자')) return '🍡';
+            if (name.includes('면')) return '🥢';
+            if (name.includes('두부')) return '🧊';
+            if (name.includes('비엔나')) return '🌭';
+            if (name.includes('떡')) return '⚪';
+            if (name.includes('완자')) return '🍡';
+            if (name.includes('어묵')) return '🍥';
+            if (name.includes('만두')) return '🥟';
+            return '✨';
+        }
+
+        function createRandomOrder() {
+            const spice = stages[0].items[Math.floor(Math.random() * stages[0].items.length)].name;
+            const meat = stages[1].items[Math.floor(Math.random() * stages[1].items.length)].name;
+            
+            const allExtras = [...stages[2].items, ...stages[3].items, ...stages[4].items];
+            const extras = [];
+            const extraCount = 2 + Math.floor(Math.random() * 2);
+            while(extras.length < extraCount) {
+                const rand = allExtras[Math.floor(Math.random() * allExtras.length)].name;
+                if(!extras.includes(rand)) extras.push(rand);
+            }
+
+            return {
+                spice,
+                meat,
+                extras,
+                fullText: `"${spice}으로 해주시고요, 고기는 ${meat} 넣고 ${extras.join(', ')}도 넣어주세요!"`
+            };
+        }
+
+        function startNewCustomer() {
+            currentOrder = createRandomOrder();
+            document.getElementById('customerEmoji').innerText = customerEmojis[Math.floor(Math.random() * customerEmojis.length)];
+            document.getElementById('orderText').innerText = currentOrder.fullText;
+            document.getElementById('orderChecklist').innerText = `${currentOrder.spice}, ${currentOrder.meat}, ${currentOrder.extras.join(', ')}`;
+            
+            customerScreen.classList.remove('hidden');
+            gameContainer.classList.add('hidden');
+            resultContainer.classList.add('hidden');
+            
+            currentStageIdx = 0;
+            selectedItems = [];
+            updateBasket();
+        }
+
+        document.getElementById('startOrderBtn').onclick = () => {
+            customerScreen.classList.add('hidden');
+            gameContainer.classList.remove('hidden');
+            initStage();
+        };
+
+        function initStage() {
+            const stage = stages[currentStageIdx];
+            document.getElementById('currentStepName').innerText = stage.name;
+            document.getElementById('progressBar').style.width = ((currentStageIdx + 1) / stages.length * 100) + "%";
+            
+            ingredientGrid.innerHTML = '';
+            stage.items.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'ingredient-card bg-white border border-gray-200 rounded-lg p-2 text-center shadow-sm';
+                card.innerHTML = `<div class="text-2xl mb-1">${getItemEmoji(item.name)}</div><div class="text-xs font-bold">${item.name}</div>`;
+                card.onclick = () => toggleItem(item, card);
+                if (selectedItems.find(si => si.id === item.id)) card.classList.add('selected');
+                ingredientGrid.appendChild(card);
+            });
+
+            nextBtn.innerText = currentStageIdx === stages.length - 1 ? "요리 완성!" : "다음으로 ➔";
+        }
+
+        function toggleItem(item, card) {
+            const stage = stages[currentStageIdx];
+            const existingIdx = selectedItems.findIndex(si => si.id === item.id);
+
+            if (existingIdx > -1) {
+                selectedItems.splice(existingIdx, 1);
+                card.classList.remove('selected');
+            } else {
+                const currentStageSelections = selectedItems.filter(si => stage.items.some(stageItem => stageItem.id === si.id));
+                if (currentStageSelections.length < stage.limit) {
+                    selectedItems.push(item);
+                    card.classList.add('selected');
+                } else if (stage.limit === 1) {
+                    const toRemove = currentStageSelections[0];
+                    selectedItems = selectedItems.filter(si => si.id !== toRemove.id);
+                    ingredientGrid.querySelectorAll('.ingredient-card').forEach(c => c.classList.remove('selected'));
+                    selectedItems.push(item);
+                    card.classList.add('selected');
+                }
+            }
+            updateBasket();
+        }
+
+        function updateBasket() {
+            if (selectedItems.length === 0) {
+                basketDisplay.innerHTML = '<span class="text-gray-400 italic text-xs">재료를 선택하세요.</span>';
+                return;
+            }
+            basketDisplay.innerHTML = selectedItems.map(item => `
+                <span class="basket-item bg-red-100 text-red-600 px-2 py-0.5 rounded-full text-xs border border-red-200 font-bold">
+                    ${item.name}
+                </span>
+            `).join('');
+        }
+
+        nextBtn.onclick = () => {
+            if (currentStageIdx < stages.length - 1) {
+                currentStageIdx++;
+                initStage();
+            } else {
+                showResult();
+            }
+        };
+
+        function showResult() {
+            gameContainer.classList.add('hidden');
+            resultContainer.classList.remove('hidden');
+
+            const myIngredients = selectedItems.map(i => i.name);
+            
+            // 주문 검증
+            let missingIngredients = [];
+            if (!myIngredients.includes(currentOrder.spice)) missingIngredients.push("매운맛 단계");
+            if (!myIngredients.includes(currentOrder.meat)) missingIngredients.push(currentOrder.meat);
+            currentOrder.extras.forEach(ex => {
+                if (!myIngredients.includes(ex)) missingIngredients.push(ex);
+            });
+
+            let isSuccess = missingIngredients.length === 0;
+            let score = isSuccess ? 10000 : 7000;
+            let emoji = isSuccess ? "😊" : "🥲";
+            let title = isSuccess ? "완벽해!" : "아쉬워...";
+            let reason = isSuccess ? "손님이 정말 만족하며 마라탕을 다 비웠습니다!" : 
+                        `${missingIngredients.join(', ')}가 빠졌거나 주문과 달라요. 손님이 조금 씁쓸해 보입니다.`;
+            let evalClass = isSuccess ? "bg-green-100 text-green-800 border border-green-200" : "bg-yellow-100 text-yellow-800 border border-yellow-200";
+
+            document.getElementById('evalEmoji').innerText = emoji;
+            document.getElementById('evalTitle').innerText = title;
+            document.getElementById('evalReason').innerText = reason;
+            document.getElementById('rewardAmount').innerText = score.toLocaleString();
+            document.getElementById('evaluationBox').className = `p-4 rounded-xl mb-4 ${evalClass}`;
+            document.getElementById('visualDesc').innerText = `${currentOrder.spice} 국물에 ${myIngredients.slice(1).join(', ')} 등이 들어간 뜨끈한 마라탕입니다.`;
+
+            totalMoney += score;
+            totalMoneyDisplay.innerText = totalMoney.toLocaleString();
+        }
+
+        document.getElementById('restartBtn').onclick = () => {
+            totalCustomers++;
+            customerCountDisplay.innerText = totalCustomers;
+            startNewCustomer();
+        };
+
+        startNewCustomer();
+    </script>
+</body>
+</html>
